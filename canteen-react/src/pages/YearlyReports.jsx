@@ -13,28 +13,8 @@ import {
 import Button from "../components/common/Button";
 import useReports from "../hooks/useReports";
 import { formatPeso } from "../utils/format";
+import { groupReportsByYear } from "../utils/yearlyTotals";
 import "../css/YearlyReport.css";
-
-const toNumber = (value) => {
-  const n = Number(value) / 100;
-  return Number.isFinite(n) ? n : 0;
-};
-
-const getSectionTotal = (rows = []) =>
-  rows.reduce((sum, row) => sum + toNumber(row.amount), 0);
-
-const normalizeLabel = (value) =>
-  String(value ?? "")
-    .trim()
-    .toLowerCase();
-
-const sumRowsByLabel = (rows = [], wantedLabel) => {
-  const wanted = normalizeLabel(wantedLabel);
-  return (rows ?? []).reduce((sum, row) => {
-    if (normalizeLabel(row?.label) !== wanted) return sum;
-    return sum + toNumber(row?.amount);
-  }, 0);
-};
 
 const yearKey = (dateValue) => {
   if (!dateValue) return "Unknown";
@@ -46,43 +26,7 @@ const yearKey = (dateValue) => {
 const YearlyReports = () => {
   const { reports, loading, removeReport } = useReports();
 
-  const grouped = useMemo(() => {
-    const map = new Map();
-
-    reports.forEach((report) => {
-      const key = yearKey(report.date);
-      const current = map.get(key) || {
-        year: key,
-        count: 0,
-        wages: 0,
-        sss: 0,
-        storeSupplies: 0,
-        purchases: 0,
-        totalSales: 0,
-        totalExpenses: 0,
-        netProfit: 0,
-      };
-
-      current.totalSales += report?.totals?.totalSales || 0;
-      current.totalExpenses += report?.totals?.totalExpenses || 0;
-      current.netProfit += report?.totals?.netProfit || 0;
-      current.count += 1;
-
-      const op = report?.operatingExpensesRows ?? [];
-      current.wages += getSectionTotal(report?.salaryBreakdownRows ?? []);
-      current.sss += sumRowsByLabel(op, "SSS of Helpers");
-      current.storeSupplies +=
-        sumRowsByLabel(op, "Utility Expenses") +
-        sumRowsByLabel(op, "LPG") +
-        sumRowsByLabel(op, "Others");
-
-      current.purchases += getSectionTotal(report?.storePurchaseRows ?? []);
-
-      map.set(key, current);
-    });
-
-    return [...map.values()].sort((a, b) => b.year.localeCompare(a.year));
-  }, [reports]);
+  const grouped = useMemo(() => groupReportsByYear(reports), [reports]);
 
   const onDelete = async (year) => {
     const confirmed = window.confirm(
